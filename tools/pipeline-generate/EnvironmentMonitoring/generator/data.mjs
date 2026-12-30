@@ -33,6 +33,27 @@ function buildExpectedFromLocaleMap(localeMap, {looseQuotes = false} = {}) {
     }).filter(Boolean);
 }
 
+// 实机英文目标文案与 zmdmap 导出的 ShotTargetName 不一致的条目（BUG-0031）。
+// 实机显示 "Photograph the Cistern Originium Slugs"（地图侧栏折成两行，
+// 第二行是 "Slugs"），导出数据是 "Photograph a group of Cistern Originium Slugs"，
+// 仅靠导出数据无法命中，故替换该条目的英文正则。
+const IN_EXPECTED_EN_OVERRIDES = {
+    CisternOriginiumSlugs: [
+        "(?i)Photograph\\s*the\\s*Cistern\\s*Originium\\s*Slugs",
+        "(?i)^Photograph\\s*the\\s*Cistern\\s*Originium$",
+    ],
+};
+
+function buildInExpectedText(id, shotTargetName) {
+    const expected = buildExpectedFromLocaleMap(shotTargetName, {looseQuotes: true});
+    const override = IN_EXPECTED_EN_OVERRIDES[id];
+    if (!override) {
+        return expected;
+    }
+    const enIndex = LOCALES.indexOf("en_us");
+    return [...expected.slice(0, enIndex), ...override, ...expected.slice(enIndex + 1)];
+}
+
 function rawJson(value) {
     return {
         value,
@@ -105,7 +126,7 @@ export function buildRow(mission) {
         MapAssertRecognition: route.MapAssertRecognition,
         MapAssertParam: rawJson(route.MapAssertParam),
         ExpectedText: buildExpectedFromLocaleMap(LocalizedName),
-        InExpectedText: buildExpectedFromLocaleMap(ShotTargetName, {looseQuotes: true}),
+        InExpectedText: buildInExpectedText(Id, ShotTargetName),
         OcrReplace: rawJson(route.Replace),
         TrackOrGoToNext: rawJson(TrackOrGoToNext),
         AfterTrackNext: rawJson(afterTrackNext),
